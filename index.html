@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Speechnote-like Voice Typing (Tiếng Việt)</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Voice Typing Tiếng Việt <span class="badge">Web Speech API</span></h1>
+    <div class="spacer"></div>
+    <small class="capsule">Nhấn <kbd>Ctrl</kbd> + <kbd>Space</kbd> để Start/Stop</small>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="toolbar">
+        <button id="btnStart" class="btn success">▶ Bắt đầu</button>
+        <button id="btnStop" class="btn danger" disabled>■ Dừng</button>
+        <button id="btnClear" class="btn secondary">✦ Xoá văn bản</button>
+        <div class="spacer"></div>
+        <button id="btnCopy" class="btn">⎘ Copy</button>
+        <button id="btnDownloadTxt" class="btn">⬇ Tải .txt</button>
+      </div>
+      <textarea id="editor" class="editor" placeholder="Nói đi… (hỗ trợ tiếng Việt). Văn bản sẽ hiện ở đây. Bạn vẫn có thể gõ/chỉnh trong lúc đang nhận giọng nói."></textarea>
+      <div class="status" id="status">Trạng thái: sẵn sàng.</div>
+    </section>
+
+    <aside class="card">
+      <div class="panel">
+        <label>Ngôn ngữ</label>
+        <select id="lang">
+          <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
+          <option value="en-US">English (en-US)</option>
+          <option value="en-GB">English (en-GB)</option>
+          <option value="fr-FR">Français (fr-FR)</option>
+          <option value="de-DE">Deutsch (de-DE)</option>
+          <option value="ja-JP">日本語 (ja-JP)</option>
+        </select>
+
+        <div class="row" style="margin-top:12px">
+          <div>
+            <label>Chế độ</label>
+            <select id="mode">
+              <option value="live">Ghi liên tục (continuous)</option>
+              <option value="push">Nhận theo cụm (nhấn tạm dừng để chèn dấu)</option>
+            </select>
+          </div>
+          <div>
+            <label>Thêm dấu tự động (beta)</label>
+            <select id="autopunct">
+              <option value="on" selected>Bật</option>
+              <option value="off">Tắt</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <label>Gợi ý: nói các từ "chấm", "phẩy", "xuống dòng" để chèn dấu.</label>
+          <div class="hint">Ví dụ: "Hôm nay trời đẹp <b>chấm</b> Chúng ta đi học <b>phẩy</b> rất vui" → sẽ thành câu đầy đủ dấu.</div>
+        </div>
+
+        <hr style="border-color:#1d2942; margin:16px 0"/>
+
+        <div class="row">
+          <button id="btnInsertTime" class="btn secondary">⏱ Chèn timestamp</button>
+          <button id="btnDownloadVTT" class="btn secondary">⬇ Tải .vtt (thô)</button>
+        </div>
+        <div class="hint">.vtt này chỉ ước lượng mốc thời gian (không có word-level timing vì Web Speech API không trả timestamp). Dùng để phác thảo phụ đề rồi chỉnh lại.</div>
+
+        <hr style="border-color:#1d2942; margin:16px 0"/>
+
+        <div class="hint">
+          <b>Lưu ý tương thích:</b> Tính năng này dùng <code>Web Speech API</code> (Chrome/Edge/Opera). Safari/Firefox hỗ trợ hạn chế. Nếu không hoạt động, thử Chrome.
+        </div>
+
+        <hr style="border-color:#1d2942; margin:16px 0"/>
+        
+        <div>
+          <label>Tự động kiểm tra chính tả (Gemini AI)</label>
+          <select id="autocheck">
+            <option value="on">Bật</option>
+            <option value="off" selected>Tắt</option>
+          </select>
+          <div class="hint">Tự động kiểm tra chính tả và đề xuất sửa đổi mỗi 1 phút.</div>
+          
+          <div style="margin-top:12px">
+            <label>Gemini API Key</label>
+            <input type="password" id="geminiKey" placeholder="Nhập Gemini API key của bạn">
+            <div class="hint">Cần API key để sử dụng tính năng kiểm tra chính tả tự động. Lấy key tại: <a href="https://makersuite.google.com/app/apikey" target="_blank" style="color:var(--accent)">Google AI Studio</a></div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label>Tự động áp dụng sửa chính tả</label>
+            <select id="autoapply">
+              <option value="on">Bật</option>
+              <option value="off" selected>Tắt</option>
+            </select>
+            <div class="hint">Khi bật, kết quả từ Gemini sẽ được áp dụng ngay không cần xác nhận.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="js/text-improver.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/obs-integration.js"></script>
+</body>
+</html>
