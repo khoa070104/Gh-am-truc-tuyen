@@ -19,6 +19,29 @@ const autoapplySel = document.getElementById('autoapply');
 let recognition;
 let listening = false;
 let startedAt = null; // for rough timestamps
+let userStopped = false; // phân biệt dừng do người dùng hay bất ngờ
+
+// Cảnh báo & thông điệp
+const ALERT_MSG_UNEXPECTED_STOP = 'Ghi âm đã dừng bất ngờ. Nhấn "Bắt đầu" để tiếp tục.';
+const STATUS_COPIED = 'Đã copy vào clipboard.';
+
+function playAlertBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+  } catch (_) { /* ignore */ }
+}
 
 function ensureRecognition(){
   if(!SR){
@@ -105,10 +128,20 @@ function start(){
   recognition.onend = () => {
     // In live mode, auto-restart to keep continuous capture stable
     if(modeSel.value === 'live' && listening){ recognition.start(); }
-    else onEnd();
+    else {
+      onEnd();
+      if(!userStopped){
+        playAlertBeep();
+        alert(ALERT_MSG_UNEXPECTED_STOP);
+      }
+      userStopped = false;
+    }
   };
   recognition.onerror = (e) => {
     statusEl.innerText = 'Lỗi: ' + (e.error || 'không rõ');
+    if(listening && !userStopped){
+      playAlertBeep();
+    }
   };
   recognition.start();
   listening = true;
@@ -121,6 +154,7 @@ function start(){
 function stop(){
   if(recognition && listening){
     listening = false;
+    userStopped = true;
     recognition.stop();
   }
 }
@@ -161,7 +195,7 @@ btnStop.addEventListener('click', stop);
 btnClear.addEventListener('click', () => { editor.value = ''; startedAt = Date.now(); });
 btnCopy.addEventListener('click', async () => {
   await navigator.clipboard.writeText(editor.value);
-  statusEl.innerText = 'Đã copy vào clipboard.';
+  statusEl.innerText = STATUS_COPIED;
 });
 btnDownloadTxt.addEventListener('click', () => download('transcript.txt', editor.value));
 btnInsertTime.addEventListener('click', () => {
@@ -173,11 +207,11 @@ btnInsertTime.addEventListener('click', () => {
 });
 btnDownloadVTT.addEventListener('click', () => download('captions.vtt', buildVTT()));
 
-// Hotkey: Ctrl + Space to toggle
+// Hotkey: Ctrl + Space chỉ để Start (không Stop)
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.code === 'Space') {
     e.preventDefault();
-    if (listening) stop(); else start();
+    if (!listening) start();
   }
 });
 

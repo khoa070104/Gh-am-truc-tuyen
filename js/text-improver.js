@@ -6,6 +6,7 @@ class TextImprover {
         this.lastCheck = 0;
         this.intervalId = null;
         this.lastCheckedText = '';
+        this.approvedIndex = 0; // số ký tự đầu đã được kiểm tra
         this.autoApply = false; // tự động áp dụng sửa đổi
     }
 
@@ -38,19 +39,35 @@ class TextImprover {
         if (this.isChecking) return;
         
         const editor = document.getElementById('editor');
-        const currentText = editor.value.trim();
-        
-        // Chỉ kiểm tra khi có nội dung mới
-        if (!currentText || currentText === this.lastCheckedText) return;
+        const currentTextRaw = editor.value;
+        const currentText = currentTextRaw; // giữ nguyên để tính chỉ số
+
+        // Không có gì để kiểm tra
+        if (!currentText || currentText.length <= this.approvedIndex) return;
+
+        // Nếu người dùng xóa bớt, điều chỉnh approvedIndex
+        if (this.approvedIndex > currentText.length) {
+            this.approvedIndex = currentText.length;
+        }
+
+        // Chỉ gửi phần mới (gia tăng)
+        const segment = currentText.slice(this.approvedIndex).trim();
+        if (!segment) return;
 
         this.isChecking = true;
         const statusEl = document.getElementById('status');
         statusEl.innerText = 'Đang kiểm tra chính tả...';
 
         try {
-            const response = await this.callGeminiAPI(currentText);
-            const corrected = this.handleGeminiResponse(response);
-            this.lastCheckedText = corrected || currentText;
+            const response = await this.callGeminiAPI(segment);
+            const corrected = this.handleGeminiResponse(response, segment);
+            // Cập nhật mốc đã duyệt (nếu không auto-apply và không bấm áp dụng, vẫn coi là đã kiểm tra)
+            if (!this.autoApply) {
+                this.lastCheckedText = currentText;
+                this.approvedIndex = Math.min(currentText.length, this.approvedIndex + segment.length);
+            } else {
+                this.lastCheckedText = document.getElementById('editor').value;
+            }
         } catch (error) {
             console.error('Lỗi khi kiểm tra văn bản:', error);
             statusEl.innerText = 'Không thể kiểm tra chính tả: ' + error.message;
@@ -71,6 +88,7 @@ class TextImprover {
         1. Sửa lỗi chính tả, dấu câu
         2. Đảm bảo tính mạch lạc của văn bản
         3. Chỉ trả về văn bản đã sửa, không giải thích
+        4. Đoạn văn bản đó liên quan đến việc dạy lập trình hoặc là dạy tiếng Nhật, nên vui lòng đảm bảo ngữ cảnh được ổn nhất
         `;
 
         const response = await fetch(`${API_URL}?key=${this.apiKey}`, {
@@ -98,7 +116,7 @@ class TextImprover {
         return await response.json();
     }
 
-    handleGeminiResponse(response) {
+    handleGeminiResponse(response, sentSegment = '') {
         try {
             const correctedText = response?.candidates?.[0]?.content?.parts?.[0]?.text || '';
             const editor = document.getElementById('editor');
@@ -110,7 +128,10 @@ class TextImprover {
             }
 
             if (this.autoApply) {
-                editor.value = correctedText;
+                // Chỉ thay phần đuôi đã gửi
+                const before = editor.value.slice(0, this.approvedIndex);
+                editor.value = before + correctedText;
+                this.approvedIndex = editor.value.length;
                 statusEl.innerText = 'Đã tự động áp dụng sửa chính tả.';
             } else {
                 // Tạo nút để áp dụng sửa đổi
@@ -119,7 +140,9 @@ class TextImprover {
                 applyBtn.style.marginLeft = '10px';
                 applyBtn.textContent = '✓ Áp dụng sửa đổi';
                 applyBtn.onclick = () => {
-                    editor.value = correctedText;
+                    const before = editor.value.slice(0, this.approvedIndex);
+                    editor.value = before + correctedText;
+                    this.approvedIndex = editor.value.length;
                     statusEl.innerText = 'Đã áp dụng sửa đổi chính tả.';
                     applyBtn.remove();
                 };
